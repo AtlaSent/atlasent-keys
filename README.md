@@ -64,6 +64,10 @@ Production key management is intentionally outside this public repository:
 
 None of those paths place private keys or tenant credentials in this repository.
 
+## Consumer starting point
+
+See the [public documentation](https://docs.atlasent.io) and the [standalone verifier](https://github.com/AtlaSent/atlasent-verify) for the verification contract and supported checks. This repository provides public trust material, not a customer account or authorization service. Verify the signed trust-root resources and their applicable environment and revocation status; fetching a key alone does not establish its authority or the completeness of an evidence package.
+
 ## Verification ecosystem
 
 - [`atlasent-verify`](https://github.com/Atlasent/atlasent-verify) — standalone offline audit-chain verifier
