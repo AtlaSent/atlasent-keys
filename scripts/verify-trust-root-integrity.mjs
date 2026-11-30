@@ -31,7 +31,7 @@
  * mutation testing without touching the real files.
  */
 
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createPublicKey } from "node:crypto";
 import path from "node:path";
@@ -324,6 +324,18 @@ function checkVerifierKeys(doc, report, ctx) {
       report.fail("MISSING_KID", `an entry in atlasent-verifier-keys.json has no string 'kid'`);
     }
 
+    // Structural: an ML-DSA (post-quantum) key must never be published
+    // here. Released verifiers read only this file and refuse an active
+    // R3_audit key that is not Ed25519, so one such entry would stop
+    // every one of them from loading the trust root. ML-DSA-65 keys go in
+    // atlasent-pq-verifier-keys.json.
+    if (entry.kty === "AKP" || "pub" in entry || (typeof entry.alg === "string" && /^ML-DSA/i.test(entry.alg))) {
+      report.fail(
+        "PQ_KEY_IN_CLASSIC_FILE",
+        `${label}: looks like an ML-DSA key (kty=${entry.kty}, alg=${entry.alg}) — ML-DSA keys must be published in atlasent-pq-verifier-keys.json, never in atlasent-verifier-keys.json, which released verifiers refuse to load if it carries an active non-Ed25519 R3 key`,
+      );
+    }
+
     // Structural: required algorithm/type metadata present (defense in
     // depth alongside JSON Schema — this script must independently
     // fail closed even if schema validation is skipped or drifts).
@@ -463,11 +475,15 @@ function classifyDuplicateMaterial(seenX, report, ctx) {
   }
 }
 
-function checkRevocationsConsistency(revocationsDoc, verifierKeysDoc, report) {
+function checkRevocationsConsistency(revocationsDoc, verifierKeysDoc, report, pqVerifierKeysDoc = null) {
   if (!revocationsDoc || !verifierKeysDoc) return;
 
+  // The ledger covers both key files: a kid is unique across them
+  // (checkPqVerifierKeys), so a revoked ML-DSA kid is recorded here the
+  // same way as a revoked Ed25519 kid.
+  const keyEntries = [...(verifierKeysDoc.keys ?? []), ...(Array.isArray(pqVerifierKeysDoc?.keys) ? pqVerifierKeysDoc.keys : [])];
   const verifierKidRevoked = new Map();
-  for (const e of verifierKeysDoc.keys ?? []) {
+  for (const e of keyEntries) {
     if (typeof e.kid === "string") verifierKidRevoked.set(e.kid, e.revoked);
   }
 
@@ -479,12 +495,12 @@ function checkRevocationsConsistency(revocationsDoc, verifierKeysDoc, report) {
     if (!verifierKidRevoked.has(rk.kid)) {
       report.fail(
         "REVOCATION_LEDGER_ORPHAN",
-        `atlasent-revocations.json lists kid '${rk.kid}' but no such kid exists in atlasent-verifier-keys.json`,
+        `atlasent-revocations.json lists kid '${rk.kid}' but no such kid exists in atlasent-verifier-keys.json or atlasent-pq-verifier-keys.json`,
       );
     } else if (verifierKidRevoked.get(rk.kid) !== true) {
       report.fail(
         "REVOCATION_LEDGER_STATUS_MISMATCH",
-        `atlasent-revocations.json lists kid '${rk.kid}' as revoked, but atlasent-verifier-keys.json has revoked=${JSON.stringify(verifierKidRevoked.get(rk.kid))} for that kid`,
+        `atlasent-revocations.json lists kid '${rk.kid}' as revoked, but its key file has revoked=${JSON.stringify(verifierKidRevoked.get(rk.kid))} for that kid`,
       );
     }
   }
@@ -505,13 +521,13 @@ function checkRevocationsConsistency(revocationsDoc, verifierKeysDoc, report) {
     if (revoked === true && !revokedKeySet.has(kid)) {
       report.warn(
         "REVOCATION_LEDGER_INCOMPLETE",
-        `atlasent-verifier-keys.json marks kid '${kid}' as revoked=true, but it has no matching entry in atlasent-revocations.json's revoked_keys — a verifier that treats the ledger as authoritative (per the schema's own note) would not learn this key is revoked`,
+        `kid '${kid}' is marked revoked=true in its key file, but it has no matching entry in atlasent-revocations.json's revoked_keys — a verifier that treats the ledger as authoritative (per the schema's own note) would not learn this key is revoked`,
       );
     }
   }
 
   // Lifecycle: revoked_at must not precede the key's own valid_from.
-  const verifierKidEntry = new Map((verifierKeysDoc.keys ?? []).map((e) => [e.kid, e]));
+  const verifierKidEntry = new Map(keyEntries.map((e) => [e.kid, e]));
   for (const rk of revocationsDoc.revoked_keys ?? []) {
     const entry = verifierKidEntry.get(rk.kid);
     if (!entry) continue; // already reported as orphan above
@@ -520,8 +536,160 @@ function checkRevocationsConsistency(revocationsDoc, verifierKeysDoc, report) {
     if (!Number.isNaN(vf) && !Number.isNaN(ra) && ra < vf) {
       report.fail(
         "IMPOSSIBLE_VALIDITY_WINDOW",
-        `atlasent-revocations.json: kid '${rk.kid}' revoked_at (${rk.revoked_at}) precedes its own valid_from (${entry.valid_from}) in atlasent-verifier-keys.json`,
+        `atlasent-revocations.json: kid '${rk.kid}' revoked_at (${rk.revoked_at}) precedes its own valid_from (${entry.valid_from}) in its key file`,
       );
+    }
+  }
+}
+
+// ── Post-quantum (ML-DSA-65) verifier keys ──────────────────────────
+// atlasent-pq-verifier-keys.json carries JOSE "AKP" JWKs
+// (draft-ietf-cose-dilithium). It is optional trust material, so no
+// role is required to have an active key here. What JSON Schema cannot
+// express is checked here: that `pub` decodes to exactly the 1952-byte
+// ML-DSA-65 public key in canonical base64url, and that a kid is unique
+// across this file and atlasent-verifier-keys.json.
+const MLDSA65_PUBLIC_KEY_BYTES = 1952;
+const MLDSA65_PUB_B64URL_LEN = Math.ceil((MLDSA65_PUBLIC_KEY_BYTES * 4) / 3); // 2603, no padding
+const PQ_FILE = "atlasent-pq-verifier-keys.json";
+
+function validateMlDsa65Pub(pub, label, report) {
+  if (typeof pub !== "string" || !B64URL_RE.test(pub)) {
+    report.fail("MALFORMED_KEY_ENCODING", `${label}: 'pub' is not unpadded base64url`);
+    return;
+  }
+  if (pub.length !== MLDSA65_PUB_B64URL_LEN) {
+    report.fail(
+      "MALFORMED_KEY_ENCODING",
+      `${label}: 'pub' is ${pub.length} characters, want exactly ${MLDSA65_PUB_B64URL_LEN} (unpadded base64url of a ${MLDSA65_PUBLIC_KEY_BYTES}-byte ML-DSA-65 public key)`,
+    );
+    return;
+  }
+  const raw = b64urlToBuffer(pub);
+  if (raw.length !== MLDSA65_PUBLIC_KEY_BYTES) {
+    report.fail(
+      "MALFORMED_KEY_ENCODING",
+      `${label}: ML-DSA-65 public key must decode to ${MLDSA65_PUBLIC_KEY_BYTES} bytes, got ${raw.length}`,
+    );
+    return;
+  }
+  // Node's decoder ignores non-zero unused trailing bits; a canonical
+  // encoding re-encodes to itself, so one key has exactly one spelling.
+  if (raw.toString("base64url") !== pub) {
+    report.fail(
+      "MALFORMED_KEY_ENCODING",
+      `${label}: 'pub' is not the canonical base64url encoding of its bytes (non-zero unused trailing bits)`,
+    );
+  }
+}
+
+function checkPqVerifierKeys(doc, verifierKeysDoc, report, ctx) {
+  if (!doc) return;
+  if (doc.schema !== "atlasent-pq-verifier-keys/v1") {
+    report.fail("SCHEMA_ID_MISMATCH", `${PQ_FILE}: schema must be 'atlasent-pq-verifier-keys/v1', got ${JSON.stringify(doc.schema)}`);
+  }
+  if (!Array.isArray(doc.keys)) {
+    report.fail("MISSING_REQUIRED_FIELD", `${PQ_FILE}: 'keys' must be an array`);
+    return;
+  }
+
+  const seenKid = new Map();
+  const seenPub = new Map();
+  for (const entry of doc.keys) {
+    const label = `${PQ_FILE}:${entry.kid ?? "<no-kid>"}`;
+    if (typeof entry.kid === "string") {
+      if (!seenKid.has(entry.kid)) seenKid.set(entry.kid, []);
+      seenKid.get(entry.kid).push(entry);
+    } else {
+      report.fail("MISSING_KID", `an entry in ${PQ_FILE} has no string 'kid'`);
+    }
+    for (const f of ["role", "kty", "alg", "pub", "valid_from", "valid_until", "replaced_by", "revoked"]) {
+      if (!(f in entry)) {
+        report.fail("MISSING_REQUIRED_FIELD", `${label}: missing required field '${f}'`);
+      }
+    }
+    if (entry.role !== undefined && entry.role !== "R3_audit") {
+      report.fail("UNKNOWN_ROLE", `${label}: role '${entry.role}' is not allowed for an ML-DSA-65 key (only R3_audit)`);
+    }
+    if (entry.revoked !== undefined && typeof entry.revoked !== "boolean") {
+      report.fail("INVALID_STATUS_VALUE", `${label}: 'revoked' must be boolean, got ${JSON.stringify(entry.revoked)}`);
+    }
+    if (entry.kty !== "AKP" || entry.alg !== "ML-DSA-65") {
+      report.fail(
+        "MALFORMED_KEY_ENCODING",
+        `${label}: an entry in ${PQ_FILE} must be kty=AKP, alg=ML-DSA-65 (got kty=${entry.kty}, alg=${entry.alg})`,
+      );
+    }
+    if ("x" in entry || "crv" in entry || "y" in entry) {
+      report.fail(
+        "MALFORMED_KEY_ENCODING",
+        `${label}: carries Ed25519/EC fields (x/y/crv); Ed25519 keys belong in atlasent-verifier-keys.json`,
+      );
+    }
+    if ("pub" in entry) {
+      validateMlDsa65Pub(entry.pub, label, report);
+    }
+    const vf = parseTs(entry.valid_from, `${label}.valid_from`, report);
+    const vu = parseTs(entry.valid_until, `${label}.valid_until`, report);
+    if (vf !== null && vu !== null && vf >= vu) {
+      report.fail(
+        "IMPOSSIBLE_VALIDITY_WINDOW",
+        `${label}: valid_from (${entry.valid_from}) is not before valid_until (${entry.valid_until})`,
+      );
+    }
+    if (typeof entry.pub === "string") {
+      if (!seenPub.has(entry.pub)) seenPub.set(entry.pub, []);
+      seenPub.get(entry.pub).push(entry);
+    }
+  }
+
+  for (const [kid, entries] of seenKid) {
+    if (entries.length > 1) {
+      report.fail("DUPLICATE_KID", `kid '${kid}' appears ${entries.length} times in ${PQ_FILE}`);
+    }
+  }
+  for (const entry of doc.keys) {
+    if (entry.replaced_by != null && !seenKid.has(entry.replaced_by)) {
+      report.fail(
+        "DANGLING_REPLACED_BY",
+        `${PQ_FILE}:${entry.kid}: replaced_by '${entry.replaced_by}' does not match any kid in ${PQ_FILE}`,
+      );
+    }
+  }
+
+  // One kid, one key, one algorithm: verifiers that load both files
+  // refuse a kid present in both, and the revocation ledger names keys
+  // by kid alone.
+  const classicKids = new Set((verifierKeysDoc?.keys ?? []).map((e) => e.kid).filter((k) => typeof k === "string"));
+  for (const kid of seenKid.keys()) {
+    if (classicKids.has(kid)) {
+      report.fail(
+        "DUPLICATE_KID",
+        `kid '${kid}' appears in both atlasent-verifier-keys.json and ${PQ_FILE} — a kid must name exactly one key of one algorithm`,
+      );
+    }
+  }
+
+  classifyDuplicateMaterial(seenPub, report, ctx);
+}
+
+// Every published .well-known/*.json other than the index must be listed
+// in the index, so the publish workflow recomputes its digest and
+// verifiers can find its bundle. (The workflow signs every
+// .well-known/*.json; this keeps the index from silently omitting one.)
+function checkIndexCoverage(wellKnown, trustRootDoc, report) {
+  if (!trustRootDoc || !existsSync(wellKnown)) return;
+  const listed = new Set((trustRootDoc.resources ?? []).map((r) => r.path));
+  for (const name of readdirSync(wellKnown)) {
+    if (!name.endsWith(".json") || name === "atlasent-trust-root.json") continue;
+    const p = `/.well-known/${name}`;
+    if (!listed.has(p)) {
+      report.fail("UNINDEXED_RESOURCE", `${p} is published but not listed in atlasent-trust-root.json's resources`);
+    }
+  }
+  for (const r of trustRootDoc.resources ?? []) {
+    if (typeof r.path === "string" && r.sig !== `${r.path}.bundle`) {
+      report.fail("SIG_PATH_MISMATCH", `atlasent-trust-root.json: resource '${r.path}' has sig '${r.sig}', want '${r.path}.bundle' (the file the publish workflow writes)`);
     }
   }
 }
@@ -626,6 +794,7 @@ export function runValidator({ dir, now = Date.now(), trackedFiles = null } = {}
   const wellKnown = path.join(dir, ".well-known");
 
   const verifierKeysDoc = readJson(path.join(wellKnown, "atlasent-verifier-keys.json"), report);
+  const pqVerifierKeysDoc = readJson(path.join(wellKnown, "atlasent-pq-verifier-keys.json"), report);
   const revocationsDoc = readJson(path.join(wellKnown, "atlasent-revocations.json"), report);
   const sigstoreDoc = readJson(path.join(wellKnown, "atlasent-sigstore-identities.json"), report);
   const trustRootDoc = readJson(path.join(wellKnown, "atlasent-trust-root.json"), report);
@@ -645,11 +814,12 @@ export function runValidator({ dir, now = Date.now(), trackedFiles = null } = {}
   const ctx = { now, knownAliases };
 
   checkVerifierKeys(verifierKeysDoc, report, ctx);
-  checkRevocationsConsistency(revocationsDoc, verifierKeysDoc, report);
+  checkPqVerifierKeys(pqVerifierKeysDoc, verifierKeysDoc, report, ctx);
+  checkRevocationsConsistency(revocationsDoc, verifierKeysDoc, report, pqVerifierKeysDoc);
   checkSigstoreIdentities(sigstoreDoc, report);
   checkPermitSigningKeys(permitSigningDoc, report);
   checkStagingKeyLeakage(
-    [{ doc: verifierKeysDoc }, { doc: permitSigningDoc }],
+    [{ doc: verifierKeysDoc }, { doc: pqVerifierKeysDoc }, { doc: permitSigningDoc }],
     stagingDenylist,
     report,
   );
@@ -671,6 +841,8 @@ export function runValidator({ dir, now = Date.now(), trackedFiles = null } = {}
       }
     }
   }
+
+  checkIndexCoverage(wellKnown, trustRootDoc, report);
 
   repoHygieneScan(dir, report, { trackedFiles });
 

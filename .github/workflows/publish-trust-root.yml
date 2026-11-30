@@ -76,7 +76,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p .schemas
-          for f in atlasent-trust-root atlasent-verifier-keys atlasent-revocations atlasent-sigstore-identities; do
+          for f in atlasent-trust-root atlasent-verifier-keys atlasent-pq-verifier-keys atlasent-revocations atlasent-sigstore-identities; do
             cp "${SCHEMA_DIR}/${f}.schema.json" ".schemas/${f}.schema.json"
           done
           ls -la .schemas/
@@ -87,6 +87,7 @@ jobs:
           pairs=(
             "atlasent-trust-root"
             "atlasent-verifier-keys"
+            "atlasent-pq-verifier-keys"
             "atlasent-revocations"
             "atlasent-sigstore-identities"
           )

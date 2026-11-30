@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://keys.atlasent.io/schemas/trust-root/v1/atlasent-pq-verifier-keys.schema.json",
+  "title": "AtlaSent post-quantum verifier keys (JWKS-shaped)",
+  "description": "JWKS-shaped document carrying the public halves of ML-DSA-65 (FIPS 204) keys that verify the optional post-quantum co-signature on signed audit exports. Each key is a JOSE \"AKP\" JWK (kty AKP, alg ML-DSA-65, pub = base64url of the raw public key) per draft-ietf-cose-dilithium, plus the same lifecycle fields as atlasent-verifier-keys.json. This is a separate file on purpose: verifier releases that predate ML-DSA support read only atlasent-verifier-keys.json and refuse an active R3_audit key that is not Ed25519, so an ML-DSA-65 key must never appear in that file. A kid is unique across both files.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "issued_at", "keys"],
+  "properties": {
+    "schema": {
+      "const": "atlasent-pq-verifier-keys/v1"
+    },
+    "issued_at": {
+      "description": "RFC 3339 timestamp at which this document was published.",
+      "type": "string",
+      "format": "date-time"
+    },
+    "keys": {
+      "description": "All ML-DSA-65 keys ever issued (active, retired, revoked). Historical exports need retired keys for verification; readers filter by valid_from/valid_until/revoked at verify time.",
+      "type": "array",
+      "minItems": 0,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/key" }
+    }
+  },
+  "$defs": {
+    "key": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kid",
+        "role",
+        "kty",
+        "alg",
+        "pub",
+        "valid_from",
+        "valid_until",
+        "replaced_by",
+        "revoked"
+      ],
+      "properties": {
+        "kid": {
+          "description": "Canonical KID, matched against an export's ml_dsa_key_id. Same format rules as atlasent-verifier-keys.json. Must not also appear in atlasent-verifier-keys.json: a kid names exactly one key of one algorithm.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "role": {
+          "description": "Signing role this key is bound to. Only R3_audit (audit-export co-signature) is defined for ML-DSA-65 keys.",
+          "type": "string",
+          "enum": ["R3_audit"]
+        },
+        "tenant": {
+          "description": "Optional tenant scope. Null/absent means a global key. Same meaning as in atlasent-verifier-keys.json.",
+          "type": ["string", "null"]
+        },
+        "kty": {
+          "description": "JWK key type for ML-DSA (draft-ietf-cose-dilithium): Algorithm Key Pair.",
+          "const": "AKP"
+        },
+        "alg": {
+          "description": "Signature algorithm. Only ML-DSA-65 (FIPS 204, pure, empty context) is accepted.",
+          "const": "ML-DSA-65"
+        },
+        "pub": {
+          "description": "Base64url (RFC 4648 section 5, no padding) of the raw 1952-byte ML-DSA-65 public key. 1952 bytes encode to exactly 2603 characters; the last character carries 2 unused bits, which must be zero, so it is one of AEIMQUYcgkosw048. JSON Schema cannot check the decoded length directly; scripts/verify-trust-root-integrity.mjs does.",
+          "type": "string",
+          "minLength": 2603,
+          "maxLength": 2603,
+          "pattern": "^[A-Za-z0-9_-]{2602}[AEIMQUYcgkosw048]$"
+        },
+        "valid_from": {
+          "description": "RFC 3339 timestamp at which this key becomes valid. Verifiers reject signatures issued before this.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "valid_until": {
+          "description": "RFC 3339 timestamp after which this key is no longer issuing. Verifiers accept signatures whose issuance time falls within [valid_from, valid_until]; this lets historical exports verify after rotation.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "replaced_by": {
+          "description": "KID that supersedes this one after rotation. Null when this key is current.",
+          "type": ["string", "null"]
+        },
+        "revoked": {
+          "description": "True if this KID is on the revocation list. Verifiers MUST cross-check atlasent-revocations.json; this flag is a denormalised convenience for operators reading the JWKS directly.",
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

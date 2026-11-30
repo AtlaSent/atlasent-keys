@@ -36,7 +36,7 @@ echo "Validating .well-known files against local schemas (${SCHEMA_DIR})..."
 echo ""
 
 FAILED=0
-for name in atlasent-trust-root atlasent-verifier-keys atlasent-revocations atlasent-sigstore-identities; do
+for name in atlasent-trust-root atlasent-verifier-keys atlasent-pq-verifier-keys atlasent-revocations atlasent-sigstore-identities; do
   f="${WELL_KNOWN_DIR}/${name}.json"
   schema="${SCHEMA_DIR}/${name}.schema.json"
   if [ ! -f "${f}" ]; then

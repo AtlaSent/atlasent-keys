@@ -16,7 +16,7 @@
       "format": "date-time"
     },
     "revoked_keys": {
-      "description": "KIDs whose private material is treated as compromised. Each entry MUST match a kid in atlasent-verifier-keys.json (operator-visible cross-reference).",
+      "description": "KIDs whose private material is treated as compromised. Each entry MUST match a kid in atlasent-verifier-keys.json or atlasent-pq-verifier-keys.json (operator-visible cross-reference; a kid is unique across the two files).",
       "type": "array",
       "uniqueItems": true,
       "items": { "$ref": "#/$defs/revoked_key" }

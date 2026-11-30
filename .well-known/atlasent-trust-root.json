@@ -1,6 +1,6 @@
 {
   "schema": "atlasent-trust-root/v1",
-  "issued_at": "2026-09-26T00:00:00Z",
+  "issued_at": "2026-11-29T00:00:00Z",
   "valid_until": "2027-06-01T00:00:00Z",
   "trust_root_signer": {
     "sigstore_identity": "https://github.com/Atlasent/atlasent-keys/.github/workflows/publish-trust-root.yml@refs/heads/main",
@@ -21,6 +21,11 @@
       "path": "/.well-known/atlasent-revocations.json",
       "sha256": "73ee83e788203d8e3ae93d33625e234f0f0724adb47537c72554fd7f2ed84ff5",
       "sig": "/.well-known/atlasent-revocations.json.bundle"
+    },
+    {
+      "path": "/.well-known/atlasent-pq-verifier-keys.json",
+      "sha256": "21f6446093af0d16168e2f3a60496c14bde1174f026b425c5529d22934cfa969",
+      "sig": "/.well-known/atlasent-pq-verifier-keys.json.bundle"
     }
   ],
   "v2_anchors": {
