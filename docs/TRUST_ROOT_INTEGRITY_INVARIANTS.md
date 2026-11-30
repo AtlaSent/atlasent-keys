@@ -73,6 +73,34 @@ classified:
   such pre-existing gap exists in the published data — see "Known pre-existing
   finding" below.
 
+The ledger cross-check covers kids from both `atlasent-verifier-keys.json`
+and `atlasent-pq-verifier-keys.json`, so a revoked ML-DSA kid is recorded in
+`revoked_keys` like any other.
+
+**Post-quantum verifier keys (`atlasent-pq-verifier-keys.json`)**
+- The file exists, its `schema` is `atlasent-pq-verifier-keys/v1`, and every
+  entry is `kty: "AKP"`, `alg: "ML-DSA-65"`, `role: "R3_audit"`, with no
+  Ed25519/EC fields (`x`, `y`, `crv`).
+- `pub` is exactly 2603 characters of unpadded base64url, decodes to exactly
+  1952 bytes (the ML-DSA-65 public key size, which JSON Schema cannot
+  express), and re-encodes to itself (no non-zero unused trailing bits), so a
+  key has one spelling (`MALFORMED_KEY_ENCODING`).
+- `kid` is unique within the file and **across both key files**
+  (`DUPLICATE_KID`): a kid names exactly one key of one algorithm.
+- Lifecycle ordering, `replaced_by` resolution and duplicate-material
+  classification apply as for the classic file. No role is required to have
+  an active ML-DSA key: the co-signature is optional, and the file ships
+  empty until a key is published.
+- `atlasent-verifier-keys.json` must never carry an ML-DSA key
+  (`PQ_KEY_IN_CLASSIC_FILE`): released verifiers refuse to load that file if
+  it holds an active `R3_audit` key that is not Ed25519.
+
+**Index coverage**
+- Every `.well-known/*.json` other than the index is listed in
+  `atlasent-trust-root.json`'s `resources` (`UNINDEXED_RESOURCE`), and each
+  resource's `sig` is `<path>.bundle`, the file the publish workflow writes
+  (`SIG_PATH_MISMATCH`).
+
 **Staging-key leak prevention**
 - Every `kid`/`x` pair recorded in
   [`docs/staging-key-denylist.json`](staging-key-denylist.json) (a
@@ -86,7 +114,8 @@ built-in secret scanning already covers the generic case)**
 Scans every `git`-tracked text file for:
 - A PEM private-key header (`-----BEGIN ... PRIVATE KEY-----`) in any form.
 - A private-key-shaped JSON property anywhere in a tracked `.json` file:
-  `d` (the RFC 8037/7518 private scalar), `private_key`, `secret_key`, and
+  `d` (the RFC 8037/7518 private scalar), `priv` (the private key of a
+  draft-ietf-cose-dilithium AKP JWK), `private_key`, `secret_key`, and
   common casing variants.
 
 Both are hard failures with no silent-skip path.

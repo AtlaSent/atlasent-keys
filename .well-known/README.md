@@ -15,6 +15,7 @@ schemas in [`schemas/trust-root/v1/`](../schemas/trust-root/v1) in this repo.
 | `atlasent-verifier-keys.json` | populated | Carries R2 (permit) and R3 (audit) Ed25519 keys, each with a `kid`, validity window, and `revoked` flag. **`v1` (`role: R3_audit`, `revoked: false`) is the production audit-entry signer's public half, verified 7/7 against production `audit_events` signatures on 2026-09-12 — its `kid` equals the runtime `key_version`, so `atlasent-audit-verify` selects it directly.** `test-key` / `permit-kid` / `revoked-kid` / `v2-audit-2026` are placeholder/historical KIDs, all revoked (`v2-audit-2026` revoked 2026-09-12: never the production signer — see `docs/AUDIT_KEY_VERSION_RECONCILIATION.md`); `ak_2026_q3_atlasent_permit` (`role: R2_permit`, `tenant: "atlasent"`, `revoked: false`) is a real tenant-scoped key onboarded per the "What ops must do" steps below. **`ak_2026_q3_atlasent_audit` (`role: R3_audit`, `tenant: "atlasent"`, `revoked: false`, added 2026-09-14) is the export-envelope signer (`EXPORT_KID`), verified against a live production export before publication — see the 2026-09-14 note below.** |
 | `atlasent-sigstore-identities.json` | seeded | R1 identities matching today's publishing workflows. Each role is listed twice: the original `github.com/AtlaSent-Systems-Inc/...` pattern, closed with `valid_until` 2026-09-21T21:42:44Z, the earliest recorded instant of the new namespace (the `Update GitHub organization namespace to Atlasent` commit in this repo), so the rename happened at or before it. Artifacts signed under the old name before the rename still verify, and nothing signed later from the old, now-claimable namespace is accepted. No release or trust-root publish signed under the old identities between the last pre-rename activity (21:26Z) and that cutoff, and the `github.com/Atlasent/...` pattern (`valid_from` 2026-09-21, the org rename). |
 | `atlasent-revocations.json` | populated | Lists revoked KIDs (`revoked_keys`) and revoked signing identities (`revoked_identities`). New revocations land here when triggered by the runbook. |
+| `atlasent-pq-verifier-keys.json` | empty | ML-DSA-65 (FIPS 204) public keys that verify the optional post-quantum co-signature on signed audit exports. Each key is a JOSE `AKP` JWK (`kty: "AKP"`, `alg: "ML-DSA-65"`, `pub` = unpadded base64url of the raw 1952-byte public key) with the same lifecycle fields as `atlasent-verifier-keys.json`. **Kept separate from `atlasent-verifier-keys.json` on purpose; see "Post-quantum verifier keys" below.** No key is published yet. |
 
 Accompanying `*.json.bundle` files are the cosign Sigstore bundles
 (signature + certificate + Rekor entry) produced by the publish
@@ -79,6 +80,59 @@ v0.1.0, ACCEPTED, `key_id=ak_2026_q3_atlasent_audit`). It signs the
 produced before 2026-09-13 21:51Z verify only under `permit-signing-v1`
 (`docs/permit-signing-keys.json`); how to label that is a pending founder
 decision recorded in internal records.
+
+## Post-quantum verifier keys
+
+`atlasent-pq-verifier-keys.json` holds ML-DSA-65 public keys, and only
+there. **An ML-DSA key must never be added to `atlasent-verifier-keys.json`.**
+Verifier releases that predate ML-DSA support read only
+`atlasent-verifier-keys.json`, and they refuse to load it at all if it
+carries an active `R3_audit` key that is not Ed25519. One ML-DSA entry
+there would stop every such verifier from loading the trust root. A
+separate file is invisible to them, so they keep verifying the Ed25519
+signature exactly as before, while a verifier that understands the new
+file can load both.
+
+Shape (schema `atlasent-pq-verifier-keys/v1`,
+[`atlasent-pq-verifier-keys.schema.json`](../schemas/trust-root/v1/atlasent-pq-verifier-keys.schema.json)):
+
+```json
+{
+  "schema": "atlasent-pq-verifier-keys/v1",
+  "issued_at": "<RFC 3339>",
+  "keys": [
+    {
+      "kid": "<kid, equal to the export's ml_dsa_key_id>",
+      "role": "R3_audit",
+      "tenant": null,
+      "kty": "AKP",
+      "alg": "ML-DSA-65",
+      "pub": "<2603 characters: unpadded base64url of the 1952-byte public key>",
+      "valid_from": "<RFC 3339>",
+      "valid_until": "<RFC 3339>",
+      "replaced_by": null,
+      "revoked": false
+    }
+  ]
+}
+```
+
+Rules, enforced by the schema and by `scripts/verify-trust-root-integrity.mjs`:
+
+- `kty` is `AKP` and `alg` is `ML-DSA-65` (draft-ietf-cose-dilithium).
+  ML-DSA-44 and ML-DSA-87 keys are refused.
+- `pub` is the canonical unpadded base64url of exactly 1952 bytes: 2603
+  characters, no `=`, final character one of `AEIMQUYcgkosw048`.
+- `role` is `R3_audit` (the audit-export co-signature) and nothing else.
+- A `kid` is unique across this file and `atlasent-verifier-keys.json`:
+  a kid names exactly one key of one algorithm. A revoked ML-DSA key is
+  recorded in `atlasent-revocations.json` like any other revoked kid.
+- No private material: the `priv` field of an AKP JWK is refused like `d`.
+
+The file is listed in the `atlasent-trust-root.json` index and signed by
+the publish workflow like every other `.well-known/*.json`, which writes
+its `atlasent-pq-verifier-keys.json.bundle`. That bundle does not exist
+until the first publish after the file is merged.
 
 ## Schema validation
 

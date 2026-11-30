@@ -72,6 +72,7 @@ nginx:alpine's entrypoint no longer adds `listen [::]:80`;
 | `/cosign.pub` | ECDSA P-256 public key for Sigstore cosign verification of AtlaSent release artifacts |
 | `/.well-known/atlasent-trust-root.json` | Canonical index of all trust-root resources with SHA-256 digests |
 | `/.well-known/atlasent-verifier-keys.json` | JWKS containing R2 (permit) and R3 (audit) Ed25519 public keys. Current entries are production and placeholder/historical material (see [`.well-known/README.md`](.well-known/README.md)) — staging runtime signing keys specifically are deliberately excluded; see [`docs/STAGING_KEY_TRUST_POLICY.md`](docs/STAGING_KEY_TRUST_POLICY.md). |
+| `/.well-known/atlasent-pq-verifier-keys.json` | JWKS of ML-DSA-65 (FIPS 204) public keys, as JOSE `AKP` JWKs, for the optional post-quantum co-signature on signed audit exports. **Separate from `atlasent-verifier-keys.json` on purpose: released verifiers refuse that file if it carries an active non-Ed25519 R3 key, so an ML-DSA key must never be added there.** A kid is unique across both files. Ships empty until a key is published; see [`.well-known/README.md`](.well-known/README.md). |
 | `/.well-known/atlasent-sigstore-identities.json` | Accepted Sigstore/Fulcio OIDC identities for AtlaSent release signing |
 | `/.well-known/atlasent-revocations.json` | Revoked key IDs and signing identities |
 | `docs/permit-signing-keys.json` | JWKS for verifying `AuthorizedTransitionSpec` Ed25519 signatures (pinned reference) |

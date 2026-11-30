@@ -2,8 +2,9 @@
 # Builds the real image and asserts what a browser verifier depends on:
 #   - only the published trust-root paths are served, byte for byte, and
 #     repository internals (CLAUDE.md, workflows, scripts) are not;
-#   - the verifier keys JSON is served with Access-Control-Allow-Origin: *
-#     and application/json, with the exact bytes in the repo;
+#   - the verifier keys JSON (classic and post-quantum) is served with
+#     Access-Control-Allow-Origin: * and application/json, with the exact
+#     bytes in the repo;
 #   - a CORS preflight is answered 204 with the same header;
 #   - no Allow-Credentials header is ever sent;
 #   - a write method is refused.
@@ -52,9 +53,17 @@ rm -f /tmp/serve-check-body.$$
 # the repo's exact bytes; repository internals and the stock welcome page must
 # not be served at all.
 for pub in /cosign.pub /.well-known/atlasent-trust-root.json /.well-known/atlasent-trust-root.json.bundle \
-           /schemas/trust-root/v1/atlasent-verifier-keys.schema.json /docs/permit-signing-keys.json; do
+           /.well-known/atlasent-pq-verifier-keys.json \
+           /schemas/trust-root/v1/atlasent-verifier-keys.schema.json \
+           /schemas/trust-root/v1/atlasent-pq-verifier-keys.schema.json /docs/permit-signing-keys.json; do
   check "serves $pub with the repo's bytes" "curl -sf '$url$pub' | cmp -s - .$pub"
 done
+# The post-quantum verifier keys are fetched by in-browser verifiers the same
+# way as the classic file, so they need the same read-only CORS answer.
+pq_path="/.well-known/atlasent-pq-verifier-keys.json"
+pq_h="$(curl -s -D - -o /dev/null -H 'Origin: https://verify.atlasent.io' "$url$pq_path")"
+check "PQ keys GET Access-Control-Allow-Origin *"  "grep -qiE '^access-control-allow-origin: \\*' <<<\"\$pq_h\""
+check "PQ keys GET content-type application/json" "grep -qiE '^content-type: application/json' <<<\"\$pq_h\""
 for internal in /50x.html /index.html /CLAUDE.md /Dockerfile /RENAME_PROPOSAL.md /README.md /nginx/default.conf \
                 /scripts/check-serve-config.sh /.github/workflows/publish-trust-root.yml; do
   code="$(curl -s -o /dev/null -w '%{http_code}' "$url$internal")"
