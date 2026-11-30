@@ -9,6 +9,14 @@ and serves them over HTTP at `keys.atlasent.io`.
 > `atlasent-trust-root`. See `RENAME_PROPOSAL.md` for the phased plan.
 > Until the rename completes, the GitHub repo name remains `atlasent-keys`.
 
+## Everything here is public (2026-11-29)
+
+This repository is public, and so are its pull requests, issues, comments, commit messages and branches. A pushed commit can't be taken back. Before writing any of them, follow AtlaSent's process for anything public (the internal runbook `PUBLIC_ACTIONS`):
+
+- Name no private AtlaSent repository, link no private workflow run, and state no fact about AtlaSent's own security practices, such as how many merges were reviewed. Keep those in internal records.
+- No customer or prospect name, personal data, credential, internal hostname, project ref or organization ID.
+- Releasing and publishing stay as this file describes.
+
 ## What this repo is (and is NOT)
 
 **Is:**
