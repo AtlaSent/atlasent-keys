@@ -70,9 +70,9 @@ See the [public documentation](https://docs.atlasent.io) and the [standalone ver
 
 ## Verification ecosystem
 
-- [`atlasent-verify`](https://github.com/Atlasent/atlasent-verify) — standalone offline audit-chain verifier
-- [`atlasent-sdk`](https://github.com/Atlasent/atlasent-sdk) — public client SDKs and wire contract
-- [`atlasent-action`](https://github.com/Atlasent/atlasent-action) — execution-time authorization gate for GitHub Actions
+- [`atlasent-verify`](https://github.com/AtlaSent/atlasent-verify) — standalone offline audit-chain verifier
+- [`atlasent-sdk`](https://github.com/AtlaSent/atlasent-sdk) — public client SDKs and wire contract
+- [`atlasent-action`](https://github.com/AtlaSent/atlasent-action) — execution-time authorization gate for GitHub Actions
 
 If a public verifier needs a trust root, revocation list, or published verifier
 key, this repository is the public source. Product-internal runbooks and customer

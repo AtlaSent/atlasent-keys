@@ -1,7 +1,7 @@
 # Rename proposal: `atlasent-keys` → `atlasent-trust-root`
 
-**Status:** Draft · **Companion to:**
-[`atlasent/docs/design/TRUST_ROOT_ARCHITECTURE.md`](https://github.com/Atlasent/atlasent/blob/main/docs/design/TRUST_ROOT_ARCHITECTURE.md)
+**Status:** Draft · **Companion to:** AtlaSent's trust-root architecture
+design, an internal document that is not public.
 
 This repo's name implies enterprise key management. The repo is a
 five-line nginx static host. The full architecture doc explains the
@@ -32,7 +32,7 @@ Rejected alternatives:
 
 ## What ships at the new path
 
-See TRUST_ROOT_ARCHITECTURE.md §3 for the full layout. Concretely:
+The internal architecture design has the full layout. Concretely:
 
 ```
 /
@@ -59,7 +59,7 @@ produced by the publish workflow's Sigstore identity.
 2. **Phase 2 — publishing workflow.** GHA workflow signs each file
    on push to `main`. Uses the existing
    `gh-token → Fulcio → cosign sign-blob` chain we already use for
-   release signing in `atlasent-api`.
+   AtlaSent's other release signing.
 3. **Phase 3 — the rename itself.** GitHub repo rename creates an
    automatic 301 redirect from `atlasent-keys` → `atlasent-trust-root`
    that GitHub maintains indefinitely. We additionally:
@@ -74,15 +74,10 @@ produced by the publish workflow's Sigstore identity.
 
 ## Downstream `cosign.pub` references (must update in Phase 3)
 
-Grep across the org finds four places that hard-code
-`keys.atlasent.io/cosign.pub` or equivalent paths:
-
-| Repo | File | What to change |
-|---|---|---|
-| `atlasent-api` | `.github/workflows/publish-runtime.yml` | `COSIGN_PUBLIC_KEY` secret continues to work; consider switching to reading from the trust-root |
-| `atlasent-api` | `.github/workflows/publish-console-image.yml` | same |
-| `atlasent` | `.github/workflows/audit-verify-release.yml` | Update the verify-blob example in the workflow's banner |
-| `atlasent-openapi` | `.github/workflows/release-openapi.yml` | Update the verify-blob instruction block in the release body |
+Four release workflows in AtlaSent's private repositories hard-code
+`keys.atlasent.io/cosign.pub` or equivalent paths: two image-publishing
+workflows, and the verify-blob instructions printed by two other release
+workflows.
 
 None of these are wire-breaking — they are documentation strings
 that verifiers paste into their own scripts. Updating them is
@@ -110,9 +105,9 @@ This repo will not contain:
 
 Those live in:
 
-- `atlasent-api` (per-tenant Ed25519 signing material in env-var,
-  per-tenant secret managers in Supabase / AWS / GCP),
-- `atlasent-control-plane` (tenant secret-manager wiring +
+- the AtlaSent runtime (per-tenant Ed25519 signing material and
+  per-tenant secret managers),
+- AtlaSent's infrastructure tooling (tenant secret-manager wiring +
   rotation tooling),
 - customer infrastructure (when BYOK).
 
@@ -130,7 +125,7 @@ point the architecture is committed.
 ## Next steps
 
 1. Sign-off on this proposal + the architecture doc.
-2. Open a PR adding the JSON schemas to `atlasent/schemas/`.
+2. Add the JSON schemas to AtlaSent's contract schemas.
 3. Open a PR here adding the publish workflow and the four
    `.well-known/` files (seeded with current state, then signed).
 4. Coordinate the rename + DNS changes during a low-traffic
