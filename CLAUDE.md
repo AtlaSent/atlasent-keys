@@ -111,23 +111,19 @@ touching `.well-known/**`, with no authorization check at all.
   every run fails at the gate step by design — this is correct fail-closed
   behavior, not a bug, but it means trust-root publishing (including
   legitimate key rotations) is blocked until the key exists.
-  **Provisioned 2026-09-13.** A dedicated key (org `923a3b8d-…`, scopes
+  **Provisioned 2026-09-13.** A dedicated key (scopes
   `evaluate:write` + `verify:execute`, named "atlasent-keys trust-root
   publish gate key") is set on the environment; run `34730372714` was the
   first to pass the gate and commit re-signed bundles back (`aebdac8`).
   Every earlier main-branch run had failed at the gate with HTTP 401 — the
   secret that existed before was rejected by the runtime.
   **The policy requires one approving PR review** (`require_approvals: 1`,
-  read live from the merged PR's reviews). A founder-authored, self-merged
-  PR has zero, so the gate denies with `missing QA approval` until a second
-  human approves the PR — get that approval **before** merging any change
-  under `.well-known/**`. The one time this was bypassed (2026-09-13, the
-  first re-sign after the audit-key correction, second reviewer
-  unavailable) it was done as a recorded 110-second exception — policy
-  versioned to 0 approvals and straight back to 1 with an identical rules
-  hash — logged in `atlasent-internal` `continuity/DECISION_LEDGER.md`.
-  Do not repeat that without a new ledger entry; do not leave the policy
-  at 0.
+  read live from the merged PR's reviews). A PR merged without an approving
+  review has zero, so the gate denies with `missing QA approval` until a
+  second human approves the PR. Get that approval **before** merging any
+  change under `.well-known/**`. Never lower the policy's approval count to
+  get a publish through unless a new decision is first recorded in
+  AtlaSent's internal decision ledger, and never leave it at 0.
 - **`trust_root.publish` is a Canon specialization of `secret.rotate`
   (CANON-000035)** — see
   `atlasent/contract/canonical-actions/SPECIALIZATIONS.yaml`. `secret.rotate`
@@ -167,7 +163,7 @@ touching `.well-known/**`, with no authorization check at all.
   the person who pushed, merged or dispatched, and anyone re-running the
   attempt, is listed by numeric user id in `.github/production-dispatchers.json`.
   So a trust-root PR merged by anyone else fails at that step and nothing is
-  signed or served; the founder merges trust-root PRs. The `validate` job
+  signed or served; a listed dispatcher merges trust-root PRs. The `validate` job
   runs `scripts/check-production-dispatcher.mjs --self-test` and
   `--verify-workflows`. A workflow edited on another branch is not covered;
   that needs the `trust-root-publish` environment's deployment branches set
