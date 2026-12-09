@@ -9,10 +9,11 @@
       "alg": "EdDSA",
       "x": "N_UZmf25o4Bx65MSUzYv3StIE_IRwyXtkUbKXd7d-L4",
       "nbf": 1748563200,
-      "description": "Primary permit signing key — active from 2026-05-30"
+      "description": "Revoked 2026-12-09: private key exposed. Do not accept signatures made with this key. See /.well-known/atlasent-revocations.json.",
+      "revoked": true
     }
   ],
   "$schema": "https://atlasent.io/schemas/jwks/permit-signing-v1.json",
-  "updated_at": "2026-05-30T00:00:00Z",
+  "updated_at": "2026-12-09T21:30:00Z",
   "next_rotation": "2026-08-28T00:00:00Z"
 }
