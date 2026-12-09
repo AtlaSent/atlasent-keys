@@ -6,7 +6,7 @@ If you discover a security vulnerability in this repository, **do not open a
 public GitHub issue**. Report it privately, either:
 
 - via GitHub Security Advisories — use the **"Report a vulnerability"** button
-  on the [Security tab](https://github.com/Atlasent/atlasent-keys/security/advisories/new)
+  on the [Security tab](https://github.com/AtlaSent/atlasent-keys/security/advisories/new)
   of this repository, or
 - by email to [security@atlasent.io](mailto:security@atlasent.io).
 
