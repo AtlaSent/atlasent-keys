@@ -552,21 +552,17 @@ function checkSigstoreIdentities(doc, report) {
   }
 }
 
+// The former standalone signing JWKS had no authenticated revocation
+// contract. Even a custom revoked=true flag is ignored by some generic JWK
+// resolvers. Keep the old endpoint fail-closed; historical public material
+// belongs only in the signed canonical revocation ledger/JWKS.
 function checkPermitSigningKeys(doc, report) {
-  if (!doc || !Array.isArray(doc.keys)) return;
-  const seenKid = new Set();
-  for (const entry of doc.keys) {
-    const label = `docs/permit-signing-keys.json:${entry.kid ?? "<no-kid>"}`;
-    if (typeof entry.kid !== "string") {
-      report.fail("MISSING_KID", `an entry in docs/permit-signing-keys.json has no string 'kid'`);
-    } else if (seenKid.has(entry.kid)) {
-      report.fail("DUPLICATE_KID", `kid '${entry.kid}' appears more than once in docs/permit-signing-keys.json`);
-    } else {
-      seenKid.add(entry.kid);
-    }
-    if (entry.kty && entry.x) {
-      validateKeyEncoding(entry, label, report);
-    }
+  if (!doc || !Array.isArray(doc.keys) || doc.keys.length !== 0 ||
+      doc.status !== "retired") {
+    report.fail(
+      "LEGACY_PERMIT_JWKS_NOT_RETIRED",
+      "docs/permit-signing-keys.json must be a retired, empty JWKS; use the canonical signed trust root",
+    );
   }
 }
 
@@ -575,7 +571,10 @@ function checkStagingKeyLeakage(allDocs, denylist, report) {
   const allKids = new Set();
   const allX = new Set();
   for (const doc of allDocs) {
-    for (const e of doc?.doc?.keys ?? []) {
+    const keys = doc?.doc?.keys;
+    if (!Array.isArray(keys)) continue; // document shape is checked above
+    for (const e of keys) {
+      if (!e || typeof e !== "object") continue;
       if (typeof e.kid === "string") allKids.add(e.kid);
       if (typeof e.x === "string") allX.add(e.x);
     }
@@ -629,9 +628,7 @@ export function runValidator({ dir, now = Date.now(), trackedFiles = null } = {}
   const revocationsDoc = readJson(path.join(wellKnown, "atlasent-revocations.json"), report);
   const sigstoreDoc = readJson(path.join(wellKnown, "atlasent-sigstore-identities.json"), report);
   const trustRootDoc = readJson(path.join(wellKnown, "atlasent-trust-root.json"), report);
-  const permitSigningDoc = readJson(path.join(dir, "docs", "permit-signing-keys.json"), report, {
-    required: false,
-  });
+  const permitSigningDoc = readJson(path.join(dir, "docs", "permit-signing-keys.json"), report);
 
   const knownAliases = loadAllowlist(
     path.join(dir, "docs", "known-key-material-aliases.json"),

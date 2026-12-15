@@ -73,6 +73,13 @@ classified:
   such pre-existing gap exists in the published data — see "Known pre-existing
   finding" below.
 
+**Retired legacy permit JWKS**
+- `docs/permit-signing-keys.json` must remain present, marked retired, and
+  contain an empty `keys` array (`LEGACY_PERMIT_JWKS_NOT_RETIRED`, FAIL).
+  A generic JWKS resolver may ignore custom revocation fields, so do not
+  distribute revoked material through this legacy trust path. Historical
+  material belongs only in the signed canonical ledger and verifier keys.
+
 **Staging-key leak prevention**
 - Every `kid`/`x` pair recorded in
   [`docs/staging-key-denylist.json`](staging-key-denylist.json) (a

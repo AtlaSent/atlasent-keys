@@ -1,10 +1,10 @@
 # Permit Signature Scheme
 
-This document specifies how `AuthorizedTransitionSpec.signature` is generated and verified using the Ed25519 keys published in this repository.
+Historical reference for the `AuthorizedTransitionSpec.signature` format. **This legacy signing path is retired.** The historical key is revoked; this document must not be used to authenticate or authorize any signature made under it.
 
 ## Overview
 
-Every `AuthorizedTransitionSpec` (the signed permit issued when an evaluate call returns `authorized_trajectory`) carries a cryptographic signature over the canonical JSON body. The signature proves:
+The historical design signed the canonical JSON body. With a trusted, non-revoked key and applicable contract it was intended to establish:
 
 1. **Authenticity** — the permit was issued by AtlaSent, not a third party.
 2. **Integrity** — the `from_state`, `to_state`, `authorized_trajectory`, `authority_basis`, and `execution_binding` have not been modified.
@@ -14,10 +14,10 @@ Every `AuthorizedTransitionSpec` (the signed permit issued when an evaluate call
 
 | Key ID pattern | Algorithm | Use |
 |---|---|---|
-| `permit-signing-v1` | Ed25519 | Signs `AuthorizedTransitionSpec` bodies |
+| `permit-signing-v1` | Ed25519 | Historical only — revoked; never accepted |
 | `cosign-v1` | ECDSA P-256 | Container image / artifact signatures (see `cosign.pub`) |
 
-## Signing Procedure
+## Historical signing format (not an active signing procedure)
 
 ### 1. Canonical Body
 
@@ -64,71 +64,33 @@ The resulting `signature` field in the spec is:
 }
 ```
 
-## Verification Procedure
+## Verification procedure — current boundary
 
-### 1. Fetch the public key
+The former standalone permit-signing JWKS is retired and intentionally
+contains no keys. A signature with the historical `permit-signing-v1`
+KID is unverified, regardless of its stated signing time. Do not accept it
+using a cached JWKS, a pinned public key, or a supplied public key.
 
-Public keys are served at the JWKS endpoint:
+For supported current permit formats, use the [AtlaSent SDK](https://github.com/AtlaSent/atlasent-sdk)
+and the signed canonical [trust-root index](https://keys.atlasent.io/.well-known/atlasent-trust-root.json).
+Validate its signature and expiry, the resource digests and signatures,
+and the [revocation ledger](https://keys.atlasent.io/.well-known/atlasent-revocations.json).
+Select the exact KID only if the key is non-revoked, valid for the relevant
+time and tenant, has the required role and algorithm, and has the expected
+key material. Reject unknown or revoked KIDs and any unverifiable trust
+snapshot. A valid signature is not by itself authority to execute; the
+runtime permit verification and binding checks remain mandatory.
 
-```
-GET https://keys.atlasent.io/.well-known/permit-signing-keys.json
-```
+Do not treat the currently published R2 permit key as a replacement signer
+for the historical format without separate evidence of that contract.
 
-Or pinned directly from this repository at `docs/permit-signing-keys.json`.
+## Key rotation
 
-Select the key whose `kid` matches `signature.kid`.
-
-### 2. Reconstruct the canonical body
-
-Strip the `signature` field from the received spec, sort keys, serialize to compact JSON.
-
-### 3. Verify
-
-```typescript
-import { createVerify } from 'crypto';
-
-function verifyPermit(spec: AuthorizedTransitionSpec): boolean {
-  const { signature, ...body } = spec;
-  const canonical = JSON.stringify(sortKeys(body));
-  const digest = createHash('sha256').update(canonical, 'utf8').digest();
-
-  // Load Ed25519 public key from JWKS (kid = signature.kid)
-  const pubKey = loadPublicKey(signature.kid); // Ed25519 PEM or KeyObject
-
-  const verifier = createVerify('SHA256');
-  verifier.update(digest);
-  return verifier.verify(pubKey, Buffer.from(signature.sig, 'base64url'));
-}
-```
-
-Python equivalent using `cryptography`:
-
-```python
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from cryptography.hazmat.primitives import serialization
-import json, hashlib, base64
-
-def verify_permit(spec: dict, public_key_pem: bytes) -> bool:
-    sig_field = spec.pop("signature", {})
-    canonical = json.dumps(spec, sort_keys=True, separators=(',', ':'))
-    digest = hashlib.sha256(canonical.encode('utf-8')).digest()
-    sig_bytes = base64.urlsafe_b64decode(sig_field['sig'] + '==')
-    pub = serialization.load_pem_public_key(public_key_pem)
-    pub.verify(sig_bytes, digest)  # raises InvalidSignature on failure
-    return True
-```
-
-## Key Rotation
-
-Keys are rotated on a 90-day schedule. The JWKS endpoint always carries the **current** key and the **previous** key (for permits issued within the overlap window).
-
-Rotation events:
-1. New key pair generated offline in HSM.
-2. New public key appended to `docs/permit-signing-keys.json` with a new `kid` and `nbf` (not-before timestamp).
-3. AtlaSent runtime switches to new signing key at `nbf`.
-4. Previous key removed from JWKS 30 days after rotation.
-
-All rotation commits to this repository are signed with the maintainer's GPG key and tagged `keys/YYYY-MM-DD`.
+Publish current public keys only through the governed trust-root workflow.
+On revocation, update both the signed canonical verifier-keys document
+and revocation ledger; do not reintroduce material into the retired JWKS.
+A new active signer must be qualified by its actual signing contract before
+publication.
 
 ## Compliance Artifact Signatures
 
@@ -139,14 +101,15 @@ All rotation commits to this repository are signed with the maintainer's GPG key
 | `spec_signature` | AtlaSent authorization system | `authorized_trajectory` + `from_state` + `to_state` |
 | `trace_signature` | AtlaSent execution system | `execution_trace` + `fidelity_score` + `deviation_events` |
 
-Both use the same Ed25519 scheme described above.
+This describes the historical design only, not evidence that either signature is accepted today.
 
 ## Trust Root
 
-This repository (`atlasent-keys`) is the trust root for all AtlaSent permit signatures:
+The signed canonical trust-root index and resources govern the published verification material:
 
 - `cosign.pub` — container image signing key (Sigstore cosign)
-- `docs/permit-signing-keys.json` — permit signing JWKS (example / pinned reference)
+- `.well-known/atlasent-verifier-keys.json` and `.well-known/atlasent-revocations.json` — signed canonical records
+- `docs/permit-signing-keys.json` — retired compatibility JWKS (empty)
 - `docs/permit-signature-scheme.md` — this document
 
 The repository is protected: direct pushes to `main` are prohibited and all changes require a signed commit from an authorized maintainer.
