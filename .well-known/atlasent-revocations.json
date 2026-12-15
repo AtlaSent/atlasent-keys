@@ -1,6 +1,6 @@
 {
   "schema": "atlasent-revocations/v1",
-  "issued_at": "2026-09-12T21:06:42Z",
+  "issued_at": "2026-12-09T21:30:00Z",
   "revoked_keys": [
     {
       "kid": "revoked-kid",
@@ -25,6 +25,12 @@
       "role": "R3_audit",
       "revoked_at": "2026-09-12T21:06:42Z",
       "reason": "Never the production audit signer: 0/7 sampled production audit_events signatures (2026-06-07 → 2026-09-12) verify under it, and every production v1-export-audit envelope to date recorded an empty key_id, so it never signed an export either. Added 2026-05-28 without a derivation record. Superseded by kid v1, the verified per-row signer (7/7). See atlasent-internal compliance/soc2/audits/2026-09-audit-key-publication-verification.md and its 2026-09-12 resolution record."
+    },
+    {
+      "kid": "permit-signing-v1",
+      "role": "R2_permit",
+      "revoked_at": "2026-12-09T00:00:00Z",
+      "reason": "Private key exposed. Treat every signature made with this key as unverified, including audit export envelopes dated before 2026-09-13 that verify only under it. Published until now in docs/permit-signing-keys.json only."
     }
   ],
   "revoked_identities": []

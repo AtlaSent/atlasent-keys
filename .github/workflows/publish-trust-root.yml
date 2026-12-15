@@ -112,7 +112,9 @@ jobs:
         # never writes to .well-known/. See
         # docs/TRUST_ROOT_INTEGRITY_INVARIANTS.md for the full list and
         # scripts/verify-trust-root-integrity.mjs for the source.
-        run: node scripts/verify-trust-root-integrity.mjs
+        run: |
+          node scripts/verify-trust-root-integrity.mjs
+          node --test scripts/verify-trust-root-integrity.test.mjs
 
       # The sign-and-publish job must check its dispatcher before anything else.
       # js-yaml is installed, pinned, outside the workspace (this repo has no

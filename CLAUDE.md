@@ -74,8 +74,8 @@ nginx:alpine's entrypoint no longer adds `listen [::]:80`;
 | `/.well-known/atlasent-verifier-keys.json` | JWKS containing R2 (permit) and R3 (audit) Ed25519 public keys. Current entries are production and placeholder/historical material (see [`.well-known/README.md`](.well-known/README.md)) — staging runtime signing keys specifically are deliberately excluded; see [`docs/STAGING_KEY_TRUST_POLICY.md`](docs/STAGING_KEY_TRUST_POLICY.md). |
 | `/.well-known/atlasent-sigstore-identities.json` | Accepted Sigstore/Fulcio OIDC identities for AtlaSent release signing |
 | `/.well-known/atlasent-revocations.json` | Revoked key IDs and signing identities |
-| `docs/permit-signing-keys.json` | JWKS for verifying `AuthorizedTransitionSpec` Ed25519 signatures (pinned reference) |
-| `docs/permit-signature-scheme.md` | Full specification for permit signature generation and verification |
+| `docs/permit-signing-keys.json` | Retired compatibility JWKS: intentionally empty; no verification authority |
+| `docs/permit-signature-scheme.md` | Historical signature-format reference; use the current signed trust root and SDK contract for verification |
 
 Every `.well-known/*.json` is accompanied by a `*.json.bundle` cosign
 Sigstore bundle (produced by the `publish-trust-root.yml` CI workflow).
@@ -184,17 +184,19 @@ tenant-controlled KMS). The **public** counterparts to those signing keys
 are published here in `.well-known/atlasent-verifier-keys.json`:
 
 - **R2 (`permit`)** keys verify permit token signatures from `v1-verify-permit`
-- **R3 (`audit`)** keys cover two signatures. **`kid: v1`** (published 2026-09-12) is the **per-row `audit_events.signature`** signer — its `kid` equals the runtime `ATLASENT_LOCAL_SIGNING_KEY_VERSION` (`v1` on prod), and it was verified 7/7 against production rows spanning 2026-06-07 → 2026-09-12 before publication (`docs/AUDIT_KEY_VERSION_RECONCILIATION.md`, "RESOLVED 2026-09-12"). The **outer Ed25519 signature on `v1-export-audit` envelopes** (`key_id` = `EXPORT_KID`) is a separate key: **`kid: ak_2026_q3_atlasent_audit`** (published 2026-09-14, `tenant: "atlasent"`, SPKI fingerprint `1903850d6a201501`), the export signing key set on runtime prod on 2026-09-13 and verified before publication by a founder-run `export-kid-preflight.sh --require-accepted` against a live production export (ACCEPTED under this exact material). Every production export before 2026-09-13 21:51Z carries an empty `key_id` and verifies only under `permit-signing-v1` — a pending founder decision on labelling, not a trust-root defect. `v2-audit-2026`, which earlier versions of this line described as the R3 key, verifies 0/7 sampled production rows and signed no export envelope (every production export records `key_id: ""`); it is revoked. **Publication gate:** an R3 key is added here only after `atlasent-internal`'s `scripts/verify-audit-key-candidate.sh` (or an equivalent check against a live production signature) passes — the June 2026 trust-page key was published without that check and verified nothing for three months.
+- **R3 (`audit`)** keys cover two signatures. **`kid: v1`** (published 2026-09-12) is the **per-row `audit_events.signature`** signer — its `kid` equals the runtime `ATLASENT_LOCAL_SIGNING_KEY_VERSION` (`v1` on prod), and it was verified 7/7 against production rows spanning 2026-06-07 → 2026-09-12 before publication (`docs/AUDIT_KEY_VERSION_RECONCILIATION.md`, "RESOLVED 2026-09-12"). The **outer Ed25519 signature on `v1-export-audit` envelopes** (`key_id` = `EXPORT_KID`) is a separate key: **`kid: ak_2026_q3_atlasent_audit`** (published 2026-09-14, `tenant: "atlasent"`, SPKI fingerprint `1903850d6a201501`), the export signing key set on runtime prod on 2026-09-13 and verified before publication by a founder-run `export-kid-preflight.sh --require-accepted` against a live production export (ACCEPTED under this exact material). Every production export before 2026-09-13 21:51Z carries an empty `key_id` and matches only the retired `permit-signing-v1` key. Treat these historical envelopes as unverified, not authentic evidence. `v2-audit-2026`, which earlier versions of this line described as the R3 key, verifies 0/7 sampled production rows and signed no export envelope (every production export records `key_id: ""`); it is revoked. **Publication gate:** an R3 key is added here only after `atlasent-internal`'s `scripts/verify-audit-key-candidate.sh` (or an equivalent check against a live production signature) passes — the June 2026 trust-page key was published without that check and verified nothing for three months.
 
 Callers and offline verifiers MUST fetch the JWKS from this trust root and
-select the key by `kid` to verify permit or audit signatures. Key rotation
+verify the signed index and resources, check the revocation ledger, role,
+tenant and validity window, then select the exact eligible `kid`. Key rotation
 follows a 90-day schedule; the JWKS carries both the current key and the
 previous key during the overlap window.
 
-The `AuthorizedTransitionSpec` signature scheme (documented in
-`docs/permit-signature-scheme.md`) uses the `permit-signing-v1` Ed25519
-key from `docs/permit-signing-keys.json` and follows a SHA-256-then-sign
-pattern over canonical sorted JSON.
+The historical `AuthorizedTransitionSpec` signature format is documented
+in `docs/permit-signature-scheme.md`. The retired `permit-signing-v1` key
+must never authorize or authenticate a signature; the legacy standalone
+JWKS has no usable keys. No replacement signer for this historical format
+is asserted here.
 
 ## Key rotation
 

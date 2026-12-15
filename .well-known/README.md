@@ -76,9 +76,14 @@ outer signature against this exact material (`atlasent-audit-verify`
 v0.1.0, ACCEPTED, `key_id=ak_2026_q3_atlasent_audit`). It signs the
 **outer envelope** of `v1-export-audit` exports; `v1` remains the per-row
 `audit_events` signer — two keys, two roles, both `R3_audit`. Exports
-produced before 2026-09-13 21:51Z verify only under `permit-signing-v1`
-(`docs/permit-signing-keys.json`); how to label that is a pending founder
-decision recorded in internal records.
+produced before 2026-09-13 21:51Z match only the historical
+`permit-signing-v1` key. That key is revoked and cannot establish
+authenticity or authorization for any signature, regardless of its
+claimed signing time. Preserve the original evidence, but label it
+unverified; do not re-sign historic exports as if they were original.
+The former standalone permit JWKS is intentionally empty. Consumers
+must validate the signed canonical trust root, the revocation ledger,
+role, tenant, validity window, and exact KID before accepting a signature.
 
 ## Schema validation
 
