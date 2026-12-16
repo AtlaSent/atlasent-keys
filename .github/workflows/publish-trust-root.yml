@@ -136,6 +136,10 @@ jobs:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment: trust-root-publish
+    permissions:
+      contents: write
+      id-token: write
+      statuses: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -201,7 +205,7 @@ jobs:
       # temporarily removes this step, never a silent flag.
       #
       # Requires an `ATLASENT_API_KEY` secret (scopes: evaluate:write,
-      # verify:execute) provisioned on the `trust-root-publish` GitHub
+      # verify:execute, approval_artifact:mint) provisioned on the `trust-root-publish` GitHub
       # Environment above, from an org with trust_root.publish
       # provisioned (see atlasent-api migrations 20260848000000 /
       # 20260849000000).
