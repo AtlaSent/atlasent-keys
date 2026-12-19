@@ -9,7 +9,7 @@
   "resources": [
     {
       "path": "/.well-known/atlasent-verifier-keys.json",
-      "sha256": "d30011a704ada439c3abd711c15473b0a845183b4adc41a913ceaaf242b27e61",
+      "sha256": "15843b9e3f632ef5d57a11bfa1fc21e990cf4f763687b1767e5729b0f8aa356f",
       "sig": "/.well-known/atlasent-verifier-keys.json.bundle"
     },
     {
@@ -19,7 +19,7 @@
     },
     {
       "path": "/.well-known/atlasent-revocations.json",
-      "sha256": "73ee83e788203d8e3ae93d33625e234f0f0724adb47537c72554fd7f2ed84ff5",
+      "sha256": "2bca35c31399f8d4ad84c0f816719da6b960962cc3f9d0c94b1c405665ab7a94",
       "sig": "/.well-known/atlasent-revocations.json.bundle"
     }
   ],
