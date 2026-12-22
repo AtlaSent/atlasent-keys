@@ -67,7 +67,7 @@ jobs:
     name: validate against schemas
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: install check-jsonschema
         run: pipx install check-jsonschema
@@ -97,7 +97,7 @@ jobs:
             check-jsonschema --schemafile "${s}" "${f}"
           done
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '20'
 
@@ -141,7 +141,7 @@ jobs:
       id-token: write
       statuses: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           # Pull just enough history to push back to main.
@@ -210,7 +210,7 @@ jobs:
       # provisioned (see atlasent-api migrations 20260848000000 /
       # 20260849000000).
       - name: AtlaSent publish gate
-        uses: Atlasent/atlasent-action@v1
+        uses: Atlasent/atlasent-action@dffbc7571e427653efd4996026d3f5dac693ccf1 # v1.12.0
         env:
           ATLASENT_API_KEY: ${{ secrets.ATLASENT_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
@@ -224,7 +224,7 @@ jobs:
 
       - name: Install cosign
         # R4 keyless: OIDC short-lived cert via Sigstore Fulcio. No private key.
-        uses: sigstore/cosign-installer@v3
+        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3.9.1
         with:
           cosign-release: 'v2.4.1'
 

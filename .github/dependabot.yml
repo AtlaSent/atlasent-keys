@@ -1,0 +1,11 @@
+# Actions are referenced by commit SHA. This keeps those references current
+# through ordinary, reviewed pull requests.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
