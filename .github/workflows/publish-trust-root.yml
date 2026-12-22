@@ -67,7 +67,7 @@ jobs:
     name: validate against schemas
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: install check-jsonschema
         run: pipx install check-jsonschema
@@ -97,7 +97,7 @@ jobs:
             check-jsonschema --schemafile "${s}" "${f}"
           done
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '20'
 
@@ -141,7 +141,7 @@ jobs:
       id-token: write
       statuses: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           # Pull just enough history to push back to main.
@@ -224,7 +224,7 @@ jobs:
 
       - name: Install cosign
         # R4 keyless: OIDC short-lived cert via Sigstore Fulcio. No private key.
-        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3.9.1
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: 'v2.4.1'
 
